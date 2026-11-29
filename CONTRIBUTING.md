@@ -77,7 +77,7 @@ Run these before you send a change. CI runs the same:
 
 ```sh
 scripts/check.sh
-git ls-files -z "*.sh" "scripts/evals/stubs/*" | xargs -0 shellcheck -x
+git ls-files -z "*.sh" "scripts/evals/stubs/*" "skills/*/*/evals/stubs/*" | xargs -0 shellcheck -x
 shfmt -d .
 hooks/git-guardrails/test.sh
 scripts/test-add-template.sh
@@ -93,6 +93,7 @@ Every portable skill and template should have evals in `evals/evals.json`: test 
 ```sh
 scripts/evals/run.sh <skill> [eval-id...]
 scripts/evals/run.sh <skill> --triggers
+scripts/evals/run.sh <skill> --baseline [eval-id...]
 ```
 
 Each eval runs Claude Code in a throwaway repository with a temporary config folder, so it can't see your usual login: set `CLAUDE_CODE_OAUTH_TOKEN` (create one with `claude setup-token`) or `ANTHROPIC_API_KEY`. Runs cost model usage, so CI only validates the files; say in your pull request which evals you ran and how they did. Results go in `<skill>-workspace/`, which git ignores; delete it when you are done. The Evals section of AGENTS.md has the format.

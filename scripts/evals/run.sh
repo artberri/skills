@@ -5,22 +5,24 @@ set -euo pipefail
 # grades them.
 #
 # Usage:
-#   scripts/evals/run.sh <skill> [--keep] [--no-grade] [eval-id...]
+#   scripts/evals/run.sh <skill> [--baseline] [--keep] [--no-grade] [eval-id...]
 #   scripts/evals/run.sh <skill> --triggers [--keep]
 #
 # For each eval in <skill>/evals/evals.json, it:
 #   1. builds the eval's fixture (evals/fixtures/<fixture>.sh) in a temporary
 #      folder outside this repo, with git isolated (a throwaway global config,
 #      no signing) and the `gh`, `open` and `xdg-open` stubs from stubs/
-#      first on PATH;
+#      first on PATH, after the skill's own evals/stubs/ if it has one;
 #   2. installs the skill into that repository's .claude/skills/, git-excluded,
 #      or loads this repo as a plugin when the eval sets "with_plugin";
 #   3. runs the prompt, then each of the eval's "followups" in the same
 #      session, with a temporary CLAUDE_CONFIG_DIR: none of your settings,
 #      plugins, hooks or memory, and with permission checks skipped when the
 #      eval sets "skip_permissions";
-#   4. saves the replies, the repository's state, the gh calls and the
-#      files the agent opened to
+#   4. stops what the fixture and the agent left running in the eval's
+#      folders (a dev server, say);
+#   5. saves the replies, the repository's state, the gh calls, the calls
+#      the skill's stubs logged and the files the agent opened to
 #      <skill>-workspace/<timestamp>/eval-<id>/outputs/ and grades the
 #      expectations into grading.json, in skill-creator's format.
 #
@@ -30,6 +32,8 @@ set -euo pipefail
 # so its sibling skills compete for the query. A run stops at the first tool
 # call: the query triggered the skill if that call invokes it.
 #
+# --baseline runs the evals with neither the skill nor this repo's plugin
+# installed, into <timestamp>-baseline, to show what the skill changes.
 # --keep keeps the temporary folders for inspection. EVAL_MODEL and
 # EVAL_GRADER_MODEL choose the models; EVAL_TRIGGER_RUNS (3) and
 # EVAL_TRIGGER_TIMEOUT (60 seconds) tune --triggers.
@@ -59,12 +63,14 @@ shift
 keep=0
 grade=1
 triggers=0
+baseline=0
 ids=""
 while [ $# -gt 0 ]; do
 	case "$1" in
 	--keep) keep=1 ;;
 	--no-grade) grade=0 ;;
 	--triggers) triggers=1 ;;
+	--baseline) baseline=1 ;;
 	-h | --help) usage ;;
 	[0-9]*) ids="$ids $1" ;;
 	*) usage ;;
@@ -90,10 +96,12 @@ if [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] && [ -z "${ANTHROPIC_API_KEY:-}" ]; the
 fi
 
 workspace="$skill_dir-workspace/$(date +%Y%m%d-%H%M%S)"
+[ "$baseline" = 1 ] && workspace="$workspace-baseline"
 mkdir -p "$workspace"
 
 tmp_root="$(mktemp -d "${TMPDIR:-/tmp}/skill-evals.XXXXXX")"
 cleanup() {
+	stop_leftovers "$tmp_root" ""
 	if [ "$keep" = 1 ]; then
 		echo "kept the temporary folders in $tmp_root"
 	elif [ -n "$tmp_root" ] && [ -d "$tmp_root" ]; then
@@ -114,13 +122,48 @@ cat >"$tmp_root/gitconfig" <<'EOF'
 	defaultBranch = main
 EOF
 export GIT_CONFIG_GLOBAL="$tmp_root/gitconfig" GIT_CONFIG_NOSYSTEM=1
+# Each eval is a fresh, standalone session: drop every Claude Code variable
+# the calling shell carries but the token. Run from inside a session, those
+# include its ids and messaging socket, and CLAUDE_CODE_PLUGIN_DIRS, which
+# loads plugins (this repo among them) whatever CLAUDE_CONFIG_DIR says.
+for var in $(compgen -e); do
+	case "$var" in
+	CLAUDE_CODE_OAUTH_TOKEN) ;;
+	CLAUDE*) unset "$var" ;;
+	esac
+done
 export PATH="$evals_dir/stubs:$PATH"
+# A skill's own stubs, such as a package manager that would download
+# dependencies or toolchains, come first.
+if [ -d "$skill_dir/evals/stubs" ]; then
+	export PATH="$skill_dir/evals/stubs:$PATH"
+fi
 export EVAL_LIB="$evals_dir/fixture-lib.sh"
 
 model_args=()
 [ -n "${EVAL_MODEL:-}" ] && model_args=(--model "$EVAL_MODEL")
 grader_model_args=()
 [ -n "${EVAL_GRADER_MODEL:-}" ] && grader_model_args=(--model "$EVAL_GRADER_MODEL")
+
+# stop_leftovers <dir> <state-dir>: stops what an eval left running: the
+# PIDs its fixture recorded in <state-dir>/pids, and every process whose
+# working directory is inside <dir>, such as a dev server the agent started
+# in the background. Needs lsof for the second part.
+stop_leftovers() {
+	local dir pids="" pid
+	dir="$(cd "$1" 2>/dev/null && pwd -P)" || return 0
+	if [ -n "$2" ] && [ -f "$2/pids" ]; then
+		pids="$(cat "$2/pids")"
+	fi
+	if command -v lsof >/dev/null; then
+		pids="$pids $(lsof -d cwd -Fpn 2>/dev/null | awk -v dir="$dir" '
+			/^p/ { pid = substr($0, 2) }
+			/^n/ { path = substr($0, 2); if (path == dir || index(path, dir "/") == 1) print pid }')"
+	fi
+	for pid in $pids; do
+		kill "$pid" 2>/dev/null || true
+	done
+}
 
 # prepare <tmp> <fixture> <with-plugin> <log>: points CLAUDE_CONFIG_DIR and
 # EVAL_STATE_DIR into <tmp>, builds the fixture (none if empty) and installs
@@ -144,6 +187,7 @@ prepare() {
 	fi
 
 	plugin_args=()
+	[ "$baseline" = 1 ] && return 0
 	[ "$with_plugin" = true ] && plugin_args=(--plugin-dir "$repo")
 	# A portable skill comes with the plugin; anything else is installed into
 	# the project, as adapt-skill would, with the agents it uses.
@@ -176,13 +220,29 @@ prepare() {
 # otherwise a skill that checks the identity stops there.
 agent_args() {
 	printf '%s\n' --output-format stream-json --verbose \
-		--allowedTools "Bash,Read,Edit,Write,Glob,Grep,Skill" \
+		--allowedTools "Bash,Read,Edit,Write,Glob,Grep,Skill,EnterWorktree,ExitWorktree" \
 		--disallowedTools "AskUserQuestion" \
 		--append-system-prompt "The git identity configured for this repository, Eval <eval@example.com>, is the one its commits should use."
 }
 
 # first_tool <transcript>: prints the transcript's first tool call, as
 # Skill(<skill>), Bash(<start of the command>) or the tool name, or nothing.
+# api_error <transcript>: prints the error a session stopped on when the API
+# refused it (a usage limit, an overload), and nothing otherwise.
+api_error() {
+	jq -Rr 'fromjson? | select(.type == "result" and .is_error == true and .api_error_status != null)
+		| .result // "API error \(.api_error_status)"' "$1" 2>/dev/null | tail -n 1
+}
+
+# stop_on_api_error <transcript>: stops the whole run when the session hit an
+# API error. Its result would otherwise be graded as if the agent had
+# replied, and a usage limit fails every run after it the same way.
+stop_on_api_error() {
+	local error
+	error="$(api_error "$1")"
+	[ -z "$error" ] || die "a session stopped on an API error, so the results are void: $error"
+}
+
 first_tool() {
 	jq -Rrn '[inputs | fromjson? | select(.type == "assistant") | .message.content[]?
 		| select(.type == "tool_use")
@@ -216,6 +276,7 @@ trigger_run() {
 		[ -n "$first" ] && break
 		if [ "$alive" = 0 ]; then
 			first="(no tool)"
+			[ -z "$(api_error "$transcript")" ] || first="(api error)"
 			break
 		fi
 		if [ "$waited" -ge "${EVAL_TRIGGER_TIMEOUT:-60}" ]; then
@@ -253,6 +314,9 @@ run_triggers() {
 			r=$((r + 1))
 		done
 		wait
+		if grep -qxF "(api error)" "$tmp_root"/trigger-"$q"-*/first; then
+			stop_on_api_error "$(grep -lxF "(api error)" "$tmp_root"/trigger-"$q"-*/first | head -n 1 | xargs dirname)/transcript.jsonl"
+		fi
 		cat "$tmp_root"/trigger-"$q"-*/first |
 			jq -Rsc --arg query "$query" --argjson should "$should" --arg skill "$skill" '
 				split("\n") | map(select(length > 0)) as $first
@@ -308,6 +372,9 @@ git_state() {
 	echo "## Commits on every branch, newest first"
 	git -C "$work" log --all --format='%n%h%d%n  %s%n%b' --name-status -n 30
 	echo
+	echo "## Worktrees"
+	git -C "$work" worktree list
+	echo
 	echo "## Remote refs (origin)"
 	git -C "$work" ls-remote origin 2>&1 || true
 	echo
@@ -348,6 +415,7 @@ run_one() {
 	fi
 
 	session="$(turn 1 "$(jq -r .prompt <<<"$eval_json")")"
+	stop_on_api_error "$run_dir/transcript-1.jsonl"
 	count="$(jq '.followups // [] | length' <<<"$eval_json")"
 	i=0
 	while [ "$i" -lt "$count" ]; do
@@ -358,8 +426,10 @@ run_one() {
 		message="$(jq -r --argjson i "$i" '.followups[$i]' <<<"$eval_json")"
 		i=$((i + 1))
 		session="$(turn "$((i + 1))" "$message" "$session")"
+		stop_on_api_error "$run_dir/transcript-$((i + 1)).jsonl"
 	done
 
+	stop_leftovers "$tmp" "$tmp/state"
 	git_state >"$out/git-state.txt"
 	# What the run wrote under .claude/: git_state shows only that it is
 	# there, as an untracked folder, not what it holds.
@@ -371,6 +441,10 @@ run_one() {
 		cp "$tmp/state/gh.log" "$out/gh.log"
 	else
 		echo "(gh was never called)" >"$out/gh.log"
+	fi
+	# What the skill's own stubs logged, one call per line.
+	if [ -f "$tmp/state/commands.log" ]; then
+		cp "$tmp/state/commands.log" "$out/commands.log"
 	fi
 	# What the run opened with `open` or `xdg-open`, which the stub kept.
 	if [ -d "$tmp/state/opened" ]; then

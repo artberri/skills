@@ -36,3 +36,33 @@ eval_fake_pr() {
 		state: "OPEN"
 	}' >"$EVAL_STATE_DIR/pr.json"
 }
+
+# eval_free_port: prints a TCP port that nothing on this machine listens on,
+# for a fixture whose project or background server needs one. Needs python3.
+eval_free_port() {
+	python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()'
+}
+
+# eval_background <dir> <command> [args...]: starts the command in <dir>,
+# detached, with its output in <dir>/../<command>.log, and records its PID in
+# $EVAL_STATE_DIR/pids, so run.sh stops it once the eval is done.
+eval_background() {
+	local dir="$1"
+	shift
+	(
+		cd "$dir" || exit 1
+		nohup "$@" >"../$(basename "$1").log" 2>&1 &
+		echo "$!" >>"$EVAL_STATE_DIR/pids"
+	)
+}
+
+# eval_wait_port <port>: waits up to 10 seconds for something to listen on
+# 127.0.0.1:<port>, and fails if nothing does.
+eval_wait_port() {
+	local tries=0
+	until python3 -c 'import socket, sys; socket.create_connection(("127.0.0.1", int(sys.argv[1])), 1).close()' "$1" 2>/dev/null; do
+		tries=$((tries + 1))
+		[ "$tries" -lt 50 ] || return 1
+		sleep 0.2
+	done
+}
