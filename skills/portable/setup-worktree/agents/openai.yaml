@@ -1,0 +1,5 @@
+interface:
+  display_name: "Set up worktrees"
+  short_description: "Prepare this project for the worktree skill"
+policy:
+  allow_implicit_invocation: false

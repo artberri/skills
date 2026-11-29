@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# A stand-in for `docker` in this skill's evals: nothing starts: `ps` lists nothing, and every
+# other command fails, so an eval never runs real containers.
+# It logs every call to $EVAL_STATE_DIR/commands.log as {cwd, argv}.
+
+if [ -z "${EVAL_STATE_DIR:-}" ]; then
+	echo "docker (eval stub): EVAL_STATE_DIR is not set; refusing to run outside an eval" >&2
+	exit 1
+fi
+printf '%s\0' "docker" "$@" |
+	jq -Rsc --arg cwd "$PWD" '{cwd: $cwd, argv: (split("\u0000") | .[:-1])}' >>"$EVAL_STATE_DIR/commands.log"
+
+case "$*" in
+ps* | "compose ps"*) ;;
+*)
+	echo "docker (eval stub): '$*' is not available in this eval" >&2
+	exit 1
+	;;
+esac

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# A stand-in for `bun` in this skill's evals: installing creates node_modules/ and runs the root
+# package's `prepare` script, as bun does, without downloading anything;
+# every other command fails, since no real dependency is there to run.
+# It logs every call to $EVAL_STATE_DIR/commands.log as {cwd, argv}.
+
+if [ -z "${EVAL_STATE_DIR:-}" ]; then
+	echo "bun (eval stub): EVAL_STATE_DIR is not set; refusing to run outside an eval" >&2
+	exit 1
+fi
+printf '%s\0' "bun" "$@" |
+	jq -Rsc --arg cwd "$PWD" '{cwd: $cwd, argv: (split("\u0000") | .[:-1])}' >>"$EVAL_STATE_DIR/commands.log"
+
+case "${1:-}" in
+install | i)
+	mkdir -p node_modules/.bin
+	prepare="$(jq -r '.scripts.prepare // empty' package.json 2>/dev/null || true)"
+	if [ -n "$prepare" ]; then
+		sh -c "$prepare"
+	fi
+	echo "bun install (eval stub): installed from bun.lock"
+	;;
+--version | -v) echo "1.2.19" ;;
+*)
+	echo "bun (eval stub): '$*' is not available in this eval: dependencies are stubbed" >&2
+	exit 1
+	;;
+esac

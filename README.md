@@ -143,7 +143,7 @@ An agent can write a thousand lines before you've read ten, and a change too big
 
 ### Tested like code
 
-A skill is a prompt, and prompts regress quietly. Evals run a skill in a throwaway repository, with a `gh` stub that never reaches GitHub, and grade it on the commits, branches and pull requests it leaves behind, not only on what it says. Trigger tests check that a description picks its skill over the siblings that compete for the same request. So far `commit`, `deliver`, `create-plan`, `adversarial-review`, `adapt-skill`, `teach-me-why` and `capture-learnings` have evals; the rest are still to come. CI validates every skill, agent and script, and behaviour in Codex and Copilot is tried in those agents, not assumed (see [what works where](#what-works-where)).
+A skill is a prompt, and prompts regress quietly. Evals run a skill in a throwaway repository, with a `gh` stub that never reaches GitHub, and grade it on the commits, branches and pull requests it leaves behind, not only on what it says. Trigger tests check that a description picks its skill over the siblings that compete for the same request. So far `commit`, `deliver`, `create-plan`, `adversarial-review`, `adapt-skill`, `teach-me-why`, `capture-learnings` and `setup-worktree` have evals; the rest are still to come. CI validates every skill, agent and script, and behaviour in Codex and Copilot is tried in those agents, not assumed (see [what works where](#what-works-where)).
 
 ## Where this fits: harness engineering
 
@@ -186,6 +186,10 @@ Templates are marked _template_.
 - **[commit](./skills/portable/commit/SKILL.md)**: small, focused, signed commits in the repo's style. Never pushes.
 - **[deliver](./skills/templates/deliver/SKILL.md)** _template_: from a dirty working tree to a pull request with its first review round, or to a reviewed push to `main`, in one move.
 
+**Work in parallel**
+
+- **[setup-worktree](./skills/portable/setup-worktree/SKILL.md)**: the setup script, `.worktreeinclude` and port table a project's worktrees need.
+
 **Review**
 
 - **[adversarial-review](./skills/portable/adversarial-review/SKILL.md)**: fresh-context reviewers for local changes, alone or as a council.
@@ -212,7 +216,7 @@ All three plugin installs load every portable skill. A few depend on the agent:
 
 - `ocr-review` runs in Claude Code and Copilot CLI, which load its reviewer agent; Codex can't start named agents.
 - `retro` reads Claude Code, Codex and Copilot CLI sessions.
-- `setup-ocr`, `setup-review-docs` and `teach-me-why` only run when you ask for them in Claude Code and Codex. Copilot CLI has no way to keep its model from starting a skill on its own.
+- `setup-ocr`, `setup-review-docs`, `setup-worktree` and `teach-me-why` only run when you ask for them in Claude Code and Codex. Copilot CLI has no way to keep its model from starting a skill on its own.
 - The optional hooks run in Claude Code and Copilot CLI, which both read them from the plugin. Codex doesn't run a plugin's hooks (tested with Codex 0.166.0).
 
 ## Contributing

@@ -13,6 +13,11 @@
 			"skills": ["commit"]
 		},
 		{
+			"title": "Work in parallel",
+			"description": "Run a second task, a pull request or an experiment in a worktree of its own, ready to run beside the main checkout.",
+			"skills": ["setup-worktree"]
+		},
+		{
 			"title": "Review",
 			"description": "Get changes reviewed by someone who didn't write them, before and after the pull request, and act on what the reviewers find.",
 			"skills": ["adversarial-review", "ocr-review", "address-pr-comments", "setup-review-docs", "setup-ocr"]

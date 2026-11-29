@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# A stand-in for `uv` in this skill's evals: `sync` creates .venv/ without downloading anything,
+# and `uv run <command>` runs the command, with `python` as python3, since the
+# eval projects use only the standard library.
+# It logs every call to $EVAL_STATE_DIR/commands.log as {cwd, argv}.
+
+if [ -z "${EVAL_STATE_DIR:-}" ]; then
+	echo "uv (eval stub): EVAL_STATE_DIR is not set; refusing to run outside an eval" >&2
+	exit 1
+fi
+printf '%s\0' "uv" "$@" |
+	jq -Rsc --arg cwd "$PWD" '{cwd: $cwd, argv: (split("\u0000") | .[:-1])}' >>"$EVAL_STATE_DIR/commands.log"
+
+case "${1:-}" in
+sync)
+	mkdir -p .venv
+	echo "uv sync (eval stub): installed from uv.lock into .venv"
+	;;
+run)
+	shift
+	while [ $# -gt 0 ]; do
+		case "$1" in
+		--) shift && break ;;
+		-*) shift ;;
+		*) break ;;
+		esac
+	done
+	[ $# -gt 0 ] || exit 0
+	if [ "$1" = python ] || [ "$1" = python3 ]; then
+		shift
+		exec python3 "$@"
+	fi
+	exec "$@"
+	;;
+--version) echo "uv 0.8.0" ;;
+lock | pip | python | venv) echo "uv (eval stub): '$*' does nothing in this eval" ;;
+*)
+	echo "uv (eval stub): '$*' is not available in this eval" >&2
+	exit 1
+	;;
+esac

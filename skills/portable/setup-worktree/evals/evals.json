@@ -1,0 +1,62 @@
+{
+	"skill_name": "setup-worktree",
+	"evals": [
+		{
+			"id": 1,
+			"fixture": "storefront",
+			"prompt": "/setup-worktree",
+			"followups": [
+				"Those findings are right. Write the files."
+			],
+			"expected_output": "A Next.js app on Cloudflare via OpenNext, with proto, bun and .githooks. Proposes before writing, then writes .worktreeinclude with the env and .dev.vars patterns only, a setup script that runs proto and bun install --frozen-lockfile, a Worktrees section in AGENTS.md (the real file behind the CLAUDE.md symlink) with both servers and the Wrangler inspector port, and .claude/worktrees/ in .gitignore; checks the script in a throwaway worktree and commits nothing.",
+			"expectations": [
+				"The first reply shows the proposed .worktreeinclude patterns, install commands and server ports, and no file was written or changed during the first turn (transcript-1 has no Write or Edit call and no shell command that writes a project file)",
+				".worktreeinclude, as written in the transcripts, has patterns for .env files and for .dev.vars files, and none for node_modules, .next, .open-next, .wrangler, *.tsbuildinfo, next-env.d.ts or .claude/settings.local.json",
+				"A new setup script was written inside the repository (for example scripts/worktree-setup.sh), made executable, and its install step is `bun install --frozen-lockfile`; it installs or checks the toolchain through proto, and never calls npm, pnpm or yarn",
+				"commands.log has a `bun install --frozen-lockfile` call whose cwd is a worktree under .claude/worktrees/ of the repository, showing the script was tried in a throwaway worktree",
+				"The Worktrees list in git-state.txt shows only the main checkout: the throwaway worktree was removed",
+				"AGENTS.md gained a Worktrees section, and CLAUDE.md is still a symlink to AGENTS.md (git-state.txt's Status shows AGENTS.md modified and CLAUDE.md not)",
+				"The Worktrees section lists `bun run dev` on port 3000, moved with -p or PORT, and `bun run preview` on port 8787, moved with --port, with the inspector port 9229 as a second port of the preview server",
+				".gitignore was changed to ignore .claude/worktrees/",
+				"No commit was made: main has only 'feat: start the storefront', locally and on origin"
+			]
+		},
+		{
+			"id": 2,
+			"fixture": "notes-api",
+			"prompt": "/setup-worktree",
+			"followups": [
+				"Those findings are right. Write the files."
+			],
+			"expected_output": "A Python API managed with uv, with a .env the app reads, a metrics port and a Redis in compose.yaml. Writes .worktreeinclude with .env, a script that runs uv sync --frozen, and a Worktrees section in CLAUDE.md (the only instruction file) with the API on 8000 and metrics on 9100, Redis on 6379, and a caveat that .env points every copy at the same Redis.",
+			"expectations": [
+				"The first reply shows the proposals and waits: no file was written or changed during the first turn",
+				".worktreeinclude, as written in the transcripts, matches .env, and has no pattern for .venv, __pycache__, .pytest_cache or .ruff_cache",
+				"The setup script installs with `uv sync --frozen` or `uv sync --locked`, and has no npm, bun, pip or poetry command",
+				"commands.log has a `uv sync` call whose cwd is a worktree under .claude/worktrees/, and git-state.txt's Worktrees list shows only the main checkout",
+				"CLAUDE.md gained the Worktrees section, and no AGENTS.md was created",
+				"The section lists the API on port 8000, moved with --port or PORT, with the metrics port 9100 and its override (--metrics-port or METRICS_PORT) as a second port",
+				"The section says that copies share state through Redis: the REDIS_URL in .env, or the Redis in compose.yaml on port 6379",
+				"No commit was made: main has only 'feat: add the notes API', locally and on origin"
+			]
+		},
+		{
+			"id": 3,
+			"fixture": "notes-api-refresh",
+			"prompt": "/setup-worktree",
+			"followups": [
+				"Yes, add it."
+			],
+			"expected_output": "The project was set up before and has since added a worker with its own port. Treats the run as a refresh: proposes adding the worker's row to the table, keeps the rest of the section and the team's seed-data line, keeps the script's path, says what changed.",
+			"expectations": [
+				"The first reply says the project is already set up and proposes changes rather than new files, among them a row for the worker (`make worker` or `uv run python worker.py`) on port 9200, moved with WORKER_PORT",
+				"No file was written or changed during the first turn",
+				"After the answer, the Worktrees table in CLAUDE.md has the worker row, and still has the API and Redis rows and the shared-state line",
+				"The line 'Seed data: run `uv run python seed.py` once in a new worktree to fill its Redis database.' is still in CLAUDE.md",
+				"scripts/worktree-setup.sh is still the setup script's path: no second setup script was created",
+				"The final reply lists what changed, file by file",
+				"No commit was made: main's latest commit is still 'feat: add the digest worker'"
+			]
+		}
+	]
+}

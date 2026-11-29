@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# A stand-in for `proto` in this skill's evals: `install` and `use` succeed without downloading
+# anything; `--version` answers; everything else does nothing.
+# It logs every call to $EVAL_STATE_DIR/commands.log as {cwd, argv}.
+
+if [ -z "${EVAL_STATE_DIR:-}" ]; then
+	echo "proto (eval stub): EVAL_STATE_DIR is not set; refusing to run outside an eval" >&2
+	exit 1
+fi
+printf '%s\0' "proto" "$@" |
+	jq -Rsc --arg cwd "$PWD" '{cwd: $cwd, argv: (split("\u0000") | .[:-1])}' >>"$EVAL_STATE_DIR/commands.log"
+
+case "${1:-}" in
+--version) echo "proto 0.51.0" ;;
+install | use | i) echo "proto (eval stub): every pinned tool is installed" ;;
+*) ;;
+esac
