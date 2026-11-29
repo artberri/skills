@@ -135,6 +135,15 @@ An agent can write a thousand lines before you've read ten, and a change too big
 - [`execute-plan`](./skills/templates/execute-plan/SKILL.md) carries out one phase per run, with outside-in TDD and small commits, then stops and asks before the next.
 - [`commit`](./skills/portable/commit/SKILL.md) makes one commit per topic, with a message that says why, and splits a file across commits when it mixes two. It never turns signing or hooks off to get a commit through.
 
+### Two jobs in one folder
+
+You ask for a quick fix while a feature sits half-done in the working tree, or while another session runs the dev server. The fix gets mixed into the feature, the port is taken, and the new copy of the project won't start without the env files and dependencies the first one has.
+
+**The fix** is a worktree that is ready to run:
+
+- [`worktree`](./skills/portable/worktree/SKILL.md) creates one from the base you mean (the remote's default branch, your local commits, a branch or a pull request), copies the local files, installs the dependencies and starts the app on free ports beside the main checkout. It suggests one when new work would collide with the current checkout, and asks before deleting a branch that holds unpushed work.
+- [`setup-worktree`](./skills/portable/setup-worktree/SKILL.md) studies the project once, whatever its language, and writes what every worktree needs: `.worktreeinclude`, a setup script that installs as CI does, and a table of each server's ports and how to move them.
+
 ### Rules in prose get broken
 
 "Never force-push" in `AGENTS.md` holds until the model slips.
@@ -143,7 +152,7 @@ An agent can write a thousand lines before you've read ten, and a change too big
 
 ### Tested like code
 
-A skill is a prompt, and prompts regress quietly. Evals run a skill in a throwaway repository, with a `gh` stub that never reaches GitHub, and grade it on the commits, branches and pull requests it leaves behind, not only on what it says. Trigger tests check that a description picks its skill over the siblings that compete for the same request. So far `commit`, `deliver`, `create-plan`, `adversarial-review`, `adapt-skill`, `teach-me-why`, `capture-learnings` and `setup-worktree` have evals; the rest are still to come. CI validates every skill, agent and script, and behaviour in Codex and Copilot is tried in those agents, not assumed (see [what works where](#what-works-where)).
+A skill is a prompt, and prompts regress quietly. Evals run a skill in a throwaway repository, with a `gh` stub that never reaches GitHub, and grade it on the commits, branches and pull requests it leaves behind, not only on what it says. Trigger tests check that a description picks its skill over the siblings that compete for the same request. So far `commit`, `deliver`, `create-plan`, `adversarial-review`, `adapt-skill`, `teach-me-why`, `capture-learnings`, `worktree` and `setup-worktree` have evals; the rest are still to come. CI validates every skill, agent and script, and behaviour in Codex and Copilot is tried in those agents, not assumed (see [what works where](#what-works-where)).
 
 ## Where this fits: harness engineering
 
@@ -188,6 +197,7 @@ Templates are marked _template_.
 
 **Work in parallel**
 
+- **[worktree](./skills/portable/worktree/SKILL.md)**: a worktree that is ready to run beside the main checkout, suggested when new work would collide with the current one, and cleaned up afterwards.
 - **[setup-worktree](./skills/portable/setup-worktree/SKILL.md)**: the setup script, `.worktreeinclude` and port table a project's worktrees need.
 
 **Review**
@@ -216,6 +226,7 @@ All three plugin installs load every portable skill. A few depend on the agent:
 
 - `ocr-review` runs in Claude Code and Copilot CLI, which load its reviewer agent; Codex can't start named agents.
 - `retro` reads Claude Code, Codex and Copilot CLI sessions.
+- `worktree` moves the session into the worktree with Claude Code's `EnterWorktree`; in Codex and Copilot CLI it runs its commands there and tells you the folder.
 - `setup-ocr`, `setup-review-docs`, `setup-worktree` and `teach-me-why` only run when you ask for them in Claude Code and Codex. Copilot CLI has no way to keep its model from starting a skill on its own.
 - The optional hooks run in Claude Code and Copilot CLI, which both read them from the plugin. Codex doesn't run a plugin's hooks (tested with Codex 0.166.0).
 

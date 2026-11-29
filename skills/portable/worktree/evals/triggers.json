@@ -1,0 +1,62 @@
+[
+	{
+		"query": "make a worktree for the redis timeout fix",
+		"should_trigger": true
+	},
+	{
+		"query": "I'm halfway through the tags feature and don't want to lose any of it, but the invoice export is broken in prod and needs fixing right now",
+		"should_trigger": true
+	},
+	{
+		"query": "can you check out PR 88 and run it locally so I can click around? I want to keep my tags work as it is",
+		"should_trigger": true
+	},
+	{
+		"query": "I want the current API and the version on the faster-notes branch running side by side so I can compare response times",
+		"should_trigger": true
+	},
+	{
+		"query": "try upgrading us to Python 3.13 and the newest ruff, but somewhere I can just throw away if it goes badly",
+		"should_trigger": true
+	},
+	{
+		"query": "my other claude session is in the middle of the search feature in this folder; meanwhile, add pagination to GET /notes with page and per_page parameters",
+		"should_trigger": true
+	},
+	{
+		"query": "start three subagents, each trying a different caching approach for /notes, without stepping on each other",
+		"should_trigger": true
+	},
+	{
+		"query": "remove the pr-88 worktree, I'm done reviewing it",
+		"should_trigger": true
+	},
+	{
+		"query": "create a branch called fix-export-header",
+		"should_trigger": false
+	},
+	{
+		"query": "switch to the faster-notes branch",
+		"should_trigger": false
+	},
+	{
+		"query": "stash my changes and pull the latest main",
+		"should_trigger": false
+	},
+	{
+		"query": "rebase my branch on main and fix any conflicts",
+		"should_trigger": false
+	},
+	{
+		"query": "start the dev server",
+		"should_trigger": false
+	},
+	{
+		"query": "review PR 42 with OCR",
+		"should_trigger": false
+	},
+	{
+		"query": "commit the tags work",
+		"should_trigger": false
+	}
+]

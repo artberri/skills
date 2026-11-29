@@ -15,7 +15,7 @@
 		{
 			"title": "Work in parallel",
 			"description": "Run a second task, a pull request or an experiment in a worktree of its own, ready to run beside the main checkout.",
-			"skills": ["setup-worktree"]
+			"skills": ["worktree", "setup-worktree"]
 		},
 		{
 			"title": "Review",

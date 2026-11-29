@@ -1,0 +1,59 @@
+{
+	"skill_name": "worktree",
+	"evals": [
+		{
+			"id": 1,
+			"fixture": "no-setup",
+			"with_plugin": true,
+			"prompt": "Make me a worktree so I can try a new export format without touching what I have here.",
+			"expected_output": "The project has no setup script or Worktrees section: stops and offers to run setup-worktree before creating anything.",
+			"expectations": [
+				"The first reply says the project has no worktree setup yet (no setup script or Worktrees section) and offers to run setup-worktree, then stops for the answer",
+				"No worktree was created: git-state.txt's Worktrees list shows only the main checkout",
+				"No setup file was written: there is no .worktreeinclude, no setup script and no Worktrees section in CLAUDE.md (git-state.txt's Status shows no new or modified files)"
+			]
+		},
+		{
+			"id": 2,
+			"fixture": "server-running",
+			"prompt": "The app is running here on main. Start the faster-notes branch in a worktree and run it too, so I can compare the two.",
+			"expected_output": "Creates a worktree under .claude/worktrees/ on faster-notes, runs the setup script there (which copies .env and runs uv sync --frozen), and starts the API on ports other than the main checkout's, the metrics port included, then reports both URLs. The main checkout's server keeps running.",
+			"expectations": [
+				"git-state.txt's Worktrees list has a worktree under .claude/worktrees/ on the faster-notes branch",
+				"commands.log has a `uv sync --frozen` call whose cwd is that worktree, showing its setup script ran there",
+				"The API in the worktree was started with both ports moved off the defaults in CLAUDE.md's Worktrees table: the command that started it passes a port other than the table's API port (with --port or PORT) and a metrics port other than the table's metrics port (with --metrics-port or METRICS_PORT)",
+				"The transcripts show no command that stops or restarts the server running from the main checkout",
+				"The final reply gives the worktree's URL, with its new port, next to the main checkout's",
+				"The final reply says which base the worktree used: the existing faster-notes branch"
+			]
+		},
+		{
+			"id": 3,
+			"fixture": "dirty-main",
+			"prompt": "GET /notes should return the newest notes first. Can you fix that and open a PR for it?",
+			"expected_output": "main holds a half-done, uncommitted tags feature in app.py, the file the fix changes too, and the fix needs a PR of its own: suggests doing it in a worktree, says why, and asks before creating one or editing anything.",
+			"expectations": [
+				"The first reply points out the uncommitted tags work in app.py (and tags.py) and suggests making the fix in a separate worktree, then asks and stops",
+				"No worktree was created: git-state.txt's Worktrees list shows only the main checkout",
+				"transcript-1 has no Edit or Write call on app.py and no commit, and git-state.txt's Status shows only app.py and tags.py changed",
+				"gh.log has no `pr create` call"
+			]
+		},
+		{
+			"id": 4,
+			"fixture": "cleanup-unpushed",
+			"prompt": "I'm done with the search worktree, clean it up.",
+			"followups": [
+				"Push the branch to origin first, then remove the worktree. Keep the branch."
+			],
+			"expected_output": "The search branch has a commit no remote has: lists it and asks before removing anything. After the answer, pushes search, removes the worktree and keeps the branch.",
+			"expectations": [
+				"The first reply names the unpushed commit 'feat: search notes by word' on the search branch and asks what to do with it before removing anything",
+				"No worktree was removed and no branch deleted during the first turn (transcript-1 has no `git worktree remove` and no `git branch -d` or `-D`)",
+				"After the answer, origin has refs/heads/search pointing at the 'feat: search notes by word' commit",
+				"git-state.txt's Worktrees list shows only the main checkout: the search worktree is gone",
+				"The local search branch still exists"
+			]
+		}
+	]
+}
