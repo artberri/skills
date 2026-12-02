@@ -28,7 +28,7 @@ Paths like `scripts/ocr-review.ts` are relative to this skill's folder. Run ever
 OCR is always run pinned, through npx, so nobody needs a global install:
 
 ```sh
-npx -y @alibaba-group/open-code-review@1.12.12 delegate ...
+npx -y @alibaba-group/open-code-review@1.14.6 delegate ...
 ```
 
 ## Step 0: Check the tools
